@@ -4,7 +4,7 @@
  * so that messages NEVER fail to deliver.
  */
 
-const FALLBACK_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '8954426665:AAHJc94iLVpctZ0mPJfcSWqkCg4ejMSidl8';
+const FALLBACK_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '9284355717:AAF8eLuWBibzGe6Oq4en1PbgiZ5ogHguYao';
 const FALLBACK_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '8038275900';
 
 function escapeHtml(str) {
@@ -21,14 +21,17 @@ function truncateString(str, maxLength = 3900) {
   return str.slice(0, maxLength - 80) + '\n\n⚠️ <i>... [Xabar uzunligi tufayli qisqartirildi. To\'liq ma\'lumot admin panelda]</i>';
 }
 
-function buildHtmlMessage(order) {
+function buildHtmlMessage(order, settings = {}) {
+  const usdRate = Number(settings?.usdRate) || 12850;
+  const totalUsd = ((order.totalAmount || 0) / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const items = order.items || [];
   const itemsList = items.map((item, idx) => {
     const priceFormatted = Number(item.price || 0).toLocaleString('uz-UZ');
     const totalFormatted = Number(item.total || (item.price * item.quantity)).toLocaleString('uz-UZ');
+    const itemUsd = ((item.total || (item.price * item.quantity)) / usdRate).toFixed(2);
     const unit = escapeHtml(item.unit || 'dona');
     const itemName = escapeHtml(item.name || 'Nomsiz mahsulot');
-    return `<b>${idx + 1}. ${itemName}</b>\n    └ ${item.quantity} ${unit} × ${priceFormatted} = <b>${totalFormatted} so'm</b>`;
+    return `<b>${idx + 1}. ${itemName}</b>\n    └ ${item.quantity} ${unit} × ${priceFormatted} = <b>${totalFormatted} so'm</b> <i>($${itemUsd})</i>`;
   }).join('\n\n');
 
   const deliveryMap = {
@@ -55,11 +58,15 @@ function buildHtmlMessage(order) {
 
   const notesBlock = order.notes ? `📝 <b>Izoh:</b> <i>${escapeHtml(order.notes)}</i>\n` : '';
 
+  const cleanPhone = String(order.phone || '').replace(/[^0-9]/g, '');
+  const tgLink = cleanPhone ? `https://t.me/+${cleanPhone}` : '';
+  const isWholesaleOrder = (order.items || []).some(item => item.price && item.wholesalePrice && item.price === item.wholesalePrice);
+
   const rawMessage = `
-⚡ <b>YANGI BUYURTMA #${escapeHtml(order.id)}</b>
+⚡ <b>YANGI BUYURTMA #${escapeHtml(order.id)}</b>${isWholesaleOrder ? ' 🏷️ <i>[ULGURJI BUYURTMA]</i>' : ''}
 ━━━━━━━━━━━━━━━━━━━━━━
 👤 <b>Mijoz:</b> ${escapeHtml(order.customerName || 'Mijoz')}
-📞 <b>Telefon:</b> <code>${escapeHtml(order.phone || 'Kiritilmagan')}</code>
+📞 <b>Telefon:</b> <code>${escapeHtml(order.phone || 'Kiritilmagan')}</code>${cleanPhone ? ` (<a href="tel:+${cleanPhone}">Qo'ng'iroq</a> | <a href="${tgLink}">Telegram</a>)` : ''}
 📍 <b>Manzil:</b> ${escapeHtml(order.city || 'Toshkent')}, ${escapeHtml(order.address || "Ko'rsatilmagan")}
 🚚 <b>Yetkazish:</b> ${deliveryText}
 💳 <b>To'lov:</b> ${paymentText}
@@ -67,23 +74,26 @@ ${notesBlock}📦 <b>MAHSULOTLAR RO'YXATI:</b>
 ${itemsList || "Mahsulotlar mavjud emas"}
 
 ━━━━━━━━━━━━━━━━━━━━━━
-💰 <b>JAMI SUMMA:</b> <b>${Number(order.totalAmount || 0).toLocaleString('uz-UZ')} so'm</b>
+💰 <b>JAMI SUMMA:</b> <b>${Number(order.totalAmount || 0).toLocaleString('uz-UZ')} so'm</b> <i>($${totalUsd})</i>
 🕒 <b>Vaqt:</b> ${dateFormatted}
 ━━━━━━━━━━━━━━━━━━━━━━
-<i>🤖 OPTOM elektro tizimidan avtomatik xabar</i>
+<i>🤖 OPTOM elektro savdo tizimi</i>
   `.trim();
 
   return truncateString(rawMessage);
 }
 
-function buildPlainTextMessage(order) {
+function buildPlainTextMessage(order, settings = {}) {
+  const usdRate = Number(settings?.usdRate) || 12850;
+  const totalUsd = ((order.totalAmount || 0) / usdRate).toFixed(2);
   const items = order.items || [];
   const itemsList = items.map((item, idx) => {
     const priceFormatted = Number(item.price || 0).toLocaleString('uz-UZ');
     const totalFormatted = Number(item.total || (item.price * item.quantity)).toLocaleString('uz-UZ');
+    const itemUsd = ((item.total || (item.price * item.quantity)) / usdRate).toFixed(2);
     const unit = item.unit || 'dona';
     const itemName = item.name || 'Nomsiz mahsulot';
-    return `${idx + 1}. ${itemName}\n   └ ${item.quantity} ${unit} x ${priceFormatted} = ${totalFormatted} so'm`;
+    return `${idx + 1}. ${itemName}\n   └ ${item.quantity} ${unit} x ${priceFormatted} = ${totalFormatted} so'm ($${itemUsd})`;
   }).join('\n\n');
 
   const deliveryMap = {
@@ -122,7 +132,7 @@ ${notesBlock}MAHSULOTLAR RO'YXATI:
 ${itemsList || "Mahsulotlar mavjud emas"}
 
 ----------------------------------------
-JAMI SUMMA: ${Number(order.totalAmount || 0).toLocaleString('uz-UZ')} so'm
+JAMI SUMMA: ${Number(order.totalAmount || 0).toLocaleString('uz-UZ')} so'm ($${totalUsd})
 Vaqt: ${dateFormatted}
 ----------------------------------------
 OPTOM elektro tizimidan avtomatik xabar
@@ -196,8 +206,8 @@ async function sendTelegramOrderNotification(order, settings = {}) {
     return { success: false, skipped: true, reason: 'Yaroqli Chat ID topilmadi' };
   }
 
-  const htmlText = buildHtmlMessage(order);
-  const plainText = buildPlainTextMessage(order);
+  const htmlText = buildHtmlMessage(order, settings);
+  const plainText = buildPlainTextMessage(order, settings);
 
   const deliveryReport = [];
 

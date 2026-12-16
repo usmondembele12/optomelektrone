@@ -2,24 +2,23 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { 
   Search, 
   ShoppingCart, 
   Heart, 
-  Menu, 
-  X, 
   MapPin, 
   Phone, 
   Clock, 
   Send, 
-  ShieldCheck, 
   ChevronDown,
   LayoutGrid,
   Zap,
-  SlidersHorizontal,
-  ExternalLink
+  Package,
+  X,
+  Globe
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { useCurrency } from '../context/CurrencyContext';
 
 export default function Header({ 
   cartCount = 0, 
@@ -28,35 +27,48 @@ export default function Header({
   onOpenCatalog, 
   favoritesCount = 0,
   onOpenFavorites,
+  onOpenTrackOrder,
   searchQuery = '',
   onSearchChange,
   products = [],
-  onSelectProduct
+  onSelectProduct,
+  onSelectCategory,
+  onSelectBrand,
+  onOpenCallModal
 }) {
+  const { lang, setLang, t, getLocalized, languages, currentLangObj } = useLanguage();
+  const { currency, setCurrency, toggleCurrency, usdRate, usdRateDate, formatPrice } = useCurrency();
   const [selectedCity, setSelectedCity] = useState("Toshkent");
   const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [showTopLangDropdown, setShowTopLangDropdown] = useState(false);
+  const [showMainLangDropdown, setShowMainLangDropdown] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
 
   const cities = ["Toshkent", "Samarqand", "Buxoro", "Andijon", "Farg'ona", "Namangan", "Qarshi", "Navoiy"];
 
   const filteredSuggestions = searchQuery.trim().length > 1 
-    ? products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
+    ? products.filter(p => {
+        const name = getLocalized(p, 'name').toLowerCase();
+        const rawName = (p.name || '').toLowerCase();
+        const q = searchQuery.toLowerCase();
+        return name.includes(q) || rawName.includes(q);
+      }).slice(0, 5)
     : [];
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100">
-      {/* 1. TOP CONTACT & LOCATION BAR */}
+      {/* 1. TOP CONTACT, LOCATION & LANGUAGE BAR */}
       <div className="bg-slate-900 text-slate-300 text-xs py-2 border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 sm:gap-6">
             {/* City Selector */}
             <div className="relative">
               <button 
-                onClick={() => setShowCityDropdown(!showCityDropdown)}
+                onClick={() => { setShowCityDropdown(!showCityDropdown); setShowLangDropdown(false); }}
                 className="flex items-center gap-1.5 hover:text-white transition-colors font-medium text-slate-200"
               >
                 <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                <span>Shahar: <strong className="text-white">{selectedCity}</strong></span>
+                <span>{t('cityLabel')} <strong className="text-white">{selectedCity}</strong></span>
                 <ChevronDown className="w-3 h-3 text-slate-400" />
               </button>
 
@@ -75,26 +87,47 @@ export default function Header({
               )}
             </div>
 
+            {/* Work schedule */}
             <div className="hidden md:flex items-center gap-1.5 text-slate-400">
               <Clock className="w-3.5 h-3.5 text-slate-500" />
-              <span>Har kuni: 08:30 — 18:30 (Dam olishsiz)</span>
+              <span>{t('workSchedule')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3 sm:gap-5">
+            {/* Direct Phone */}
             <a 
-              href="tel:+998712000000" 
-              className="flex items-center gap-1.5 hover:text-white transition-colors font-bold text-white tracking-wide"
+              href="tel:+998950090909" 
+              onClick={(e) => {
+                if (onOpenCallModal) {
+                  e.preventDefault();
+                  onOpenCallModal();
+                }
+              }}
+              className="flex items-center gap-1.5 hover:text-white transition-colors font-bold text-white tracking-wide cursor-pointer"
+              title={`${t('callDirect')} +998 95 009-09-09`}
             >
-              <Phone className="w-3.5 h-3.5 text-blue-400" />
-              <span>+998 71 200-00-00</span>
+              <Phone className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
+              <span className="hidden xs:inline">+998 95 009-09-09</span>
             </a>
 
-            <div className="hidden lg:flex items-center gap-1.5 text-amber-400 font-medium">
+            {/* Wholesale line */}
+            <a 
+              href="tel:+998974474747"
+              onClick={(e) => {
+                if (onOpenCallModal) {
+                  e.preventDefault();
+                  onOpenCallModal();
+                }
+              }}
+              className="hidden lg:flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-medium cursor-pointer transition-colors"
+              title="Ulgurji ta'minot bo'limi"
+            >
               <Zap className="w-3.5 h-3.5 text-amber-400" />
-              <span>Optom ta'minot: <strong>+998 90 123-45-67</strong></span>
-            </div>
+              <span>{t('wholesaleSupport')} <strong>+998 97 447-47-47</strong></span>
+            </a>
 
+            {/* Telegram Channel */}
             <a 
               href="https://t.me/optomelektro" 
               target="_blank" 
@@ -102,20 +135,94 @@ export default function Header({
               className="hidden sm:flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Telegram Kanal</span>
+              <span>{t('telegramChannel')}</span>
             </a>
 
-            {/* Admin Dashboard shortcut */}
-            <a
-              href="http://localhost:5000/admin"
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-600/30 text-blue-300 hover:bg-blue-600 hover:text-white transition-all font-semibold text-[11px] border border-blue-500/30"
-              title="Backend Admin Dashboard"
+            {/* Order Tracking */}
+            <button
+              onClick={onOpenTrackOrder}
+              className="flex items-center gap-1.5 text-slate-300 hover:text-white font-semibold text-[11px] transition-colors"
+              title={t('trackOrder')}
             >
-              <ShieldCheck className="w-3 h-3 text-blue-400" />
-              <span>Admin Panel</span>
-            </a>
+              <Package className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden sm:inline">{t('trackOrder')}</span>
+            </button>
+
+            {/* LIVE USD RATE BADGE */}
+            <div 
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px]" 
+              title={usdRateDate ? `${t('usdRateDesc')} (${usdRateDate})` : t('usdRateDesc')}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-emerald-400 font-black">$ 1</span>
+              <span className="text-slate-500">=</span>
+              <span className="font-mono font-bold text-white">{Number(usdRate).toLocaleString('uz-UZ')} {t('som')}</span>
+            </div>
+
+            {/* CURRENCY SWITCHER (UZS / USD) */}
+            <div className="flex items-center bg-slate-900/90 rounded-lg p-0.5 border border-slate-700/80 shadow-inner">
+              <button
+                onClick={() => setCurrency('UZS')}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold tracking-wide transition-all ${
+                  currency === 'UZS'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title={t('currencyUzs')}
+              >
+                SO'M
+              </button>
+              <button
+                onClick={() => setCurrency('USD')}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold tracking-wide transition-all flex items-center gap-1 ${
+                  currency === 'USD'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title={t('currencyUsd')}
+              >
+                <span>$</span>
+                <span>USD</span>
+              </button>
+            </div>
+
+            {/* LANGUAGE SELECTOR (UZ / RU / EN) */}
+            <div className="relative">
+              <button
+                onClick={() => { setShowTopLangDropdown(!showTopLangDropdown); setShowCityDropdown(false); }}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 transition-all active:scale-95 shadow-sm"
+                title="Tilni tanlash / Выбор языка / Select language"
+              >
+                <span className="text-sm">{currentLangObj.flag}</span>
+                <span className="tracking-wider">{currentLangObj.short}</span>
+                <ChevronDown className="w-3 h-3 text-slate-400" />
+              </button>
+
+              {showTopLangDropdown && (
+                <div className="absolute right-0 top-full mt-2 w-36 bg-slate-800 rounded-xl shadow-2xl border border-slate-700 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+                  {languages.map(l => (
+                    <button
+                      key={l.code}
+                      onClick={() => {
+                        setLang(l.code);
+                        setShowTopLangDropdown(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 text-xs transition-colors ${
+                        lang === l.code 
+                          ? 'bg-blue-600 text-white font-black' 
+                          : 'text-slate-200 hover:bg-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="text-base">{l.flag}</span>
+                        <span>{l.name}</span>
+                      </span>
+                      {lang === l.code && <span className="text-[10px] font-bold">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -124,7 +231,7 @@ export default function Header({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
         <div className="flex items-center justify-between gap-4 md:gap-8">
           
-          {/* LOGO from Image 1 */}
+          {/* LOGO */}
           <Link href="/" className="flex items-center gap-3 flex-shrink-0 group">
             <div className="relative w-12 h-12 flex items-center justify-center rounded-2xl bg-white border border-slate-200/80 p-1 shadow-sm group-hover:border-blue-500 transition-colors">
               <img 
@@ -143,7 +250,7 @@ export default function Header({
                 </span>
               </div>
               <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400 -mt-1">
-                Ulgurji & Chakana Bozor
+                {t('wholesaleRetailMarket')}
               </span>
             </div>
           </Link>
@@ -154,7 +261,7 @@ export default function Header({
             className="hidden sm:flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-all shadow-md shadow-blue-600/20 active:scale-95 flex-shrink-0"
           >
             <LayoutGrid className="w-4 h-4" />
-            <span>Katalog</span>
+            <span>{t('catalog')}</span>
           </button>
 
           {/* SEARCH BAR (Instant Live Search) */}
@@ -169,7 +276,7 @@ export default function Header({
                   setShowSearchResults(true);
                 }}
                 onFocus={() => setShowSearchResults(true)}
-                placeholder="Avtomat, kabel, LUX VOLT, shchit yoki tovar nomini qidiring..."
+                placeholder={t('searchPlaceholder')}
                 className="w-full pl-11 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all"
               />
               {searchQuery && (
@@ -185,7 +292,9 @@ export default function Header({
             {/* Live Search Results Dropdown */}
             {showSearchResults && filteredSuggestions.length > 0 && (
               <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 p-2 z-50">
-                <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Qidiruv natijalari:</p>
+                <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {t('searchResults')}
+                </p>
                 {filteredSuggestions.map(item => (
                   <button
                     key={item.id}
@@ -196,15 +305,15 @@ export default function Header({
                     className="w-full text-left p-2.5 hover:bg-slate-50 rounded-xl flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="flex items-center gap-3">
-                      <img src={item.image || '/images/products/avtomat-1p.png'} alt={item.name} className="w-9 h-9 object-contain rounded-lg border border-slate-100 p-1 bg-white" />
+                      <img src={item.image || '/images/products/avtomat-1p.png'} alt={getLocalized(item, 'name')} className="w-9 h-9 object-contain rounded-lg border border-slate-100 p-1 bg-white" />
                       <div>
-                        <p className="text-xs font-bold text-slate-800 leading-snug">{item.name}</p>
-                        <span className="text-[11px] font-medium text-slate-400">{item.brand} • {item.categoryName}</span>
+                        <p className="text-xs font-bold text-slate-800 leading-snug">{getLocalized(item, 'name')}</p>
+                        <span className="text-[11px] font-medium text-slate-400">{item.brand} • {getLocalized(item, 'categoryName')}</span>
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="text-xs font-black text-blue-600">{Number(item.price).toLocaleString('uz-UZ')} so'm</p>
-                      <span className="text-[10px] text-emerald-600 font-bold">Omborda bor</span>
+                      <p className="text-xs font-black text-blue-600">{formatPrice(item.price)}</p>
+                      <span className="text-[10px] text-emerald-600 font-bold">{t('inStock')}</span>
                     </div>
                   </button>
                 ))}
@@ -218,16 +327,16 @@ export default function Header({
             <button
               onClick={onOpenCatalog}
               className="sm:hidden p-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
-              title="Katalog"
+              title={t('catalog')}
             >
               <LayoutGrid className="w-5 h-5" />
             </button>
 
-            {/* Favorites Icon (Desktop & Mobile) */}
+            {/* Favorites Icon */}
             <button 
               onClick={onOpenFavorites}
               className="flex flex-col items-center justify-center p-2 rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50/50 transition-colors relative"
-              title="Sevimlilar ro'yxati"
+              title={t('favorites')}
             >
               <div className="relative">
                 <Heart className={`w-5 h-5 ${favoritesCount > 0 ? 'text-rose-500 fill-rose-500' : ''}`} />
@@ -237,7 +346,7 @@ export default function Header({
                   </span>
                 )}
               </div>
-              <span className="hidden md:inline text-[10px] font-semibold mt-1">Sevimlilar</span>
+              <span className="hidden md:inline text-[10px] font-semibold mt-1">{t('favorites')}</span>
             </button>
 
             {/* CART BUTTON */}
@@ -254,38 +363,99 @@ export default function Header({
                 )}
               </div>
               <div className="hidden sm:flex flex-col text-left">
-                <span className="text-[10px] font-bold text-slate-500 uppercase leading-none">Savat</span>
+                <span className="text-[10px] font-bold text-slate-500 uppercase leading-none">{t('cart')}</span>
                 <span className="text-xs font-black text-slate-900 leading-tight">
-                  {cartTotal > 0 ? `${Number(cartTotal).toLocaleString('uz-UZ')} so'm` : "Bo'sh"}
+                  {cartTotal > 0 ? formatPrice(cartTotal) : t('cartEmpty')}
                 </span>
               </div>
             </button>
+
+            {/* Quick Currency Switch Button */}
+            <button
+              onClick={toggleCurrency}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-black shadow-sm transition-all active:scale-95 ${
+                currency === 'USD'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                  : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+              }`}
+              title={currency === 'UZS' ? "AQSH Dollariga o'tish ($)" : "O'zbek so'miga o'tish (SO'M)"}
+            >
+              <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-black text-white shadow-xs ${
+                currency === 'USD' ? 'bg-emerald-600' : 'bg-blue-600'
+              }`}>
+                {currency === 'USD' ? '$' : 'S'}
+              </span>
+              <span className="tracking-wider">{currency}</span>
+            </button>
+
+            {/* Language Selector in Main Header */}
+            <div className="relative">
+              <button
+                onClick={() => setShowMainLangDropdown(!showMainLangDropdown)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:border-blue-500 bg-white text-slate-800 font-bold text-xs shadow-sm hover:shadow transition-all active:scale-95 group"
+                title="Tilni almashtirish / Сменить язык / Change language"
+              >
+                <Globe className="w-4 h-4 text-blue-600 group-hover:rotate-12 transition-transform" />
+                <span className="text-sm">{currentLangObj.flag}</span>
+                <span className="font-extrabold tracking-wide uppercase">{currentLangObj.short}</span>
+                <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-blue-600" />
+              </button>
+
+              {showMainLangDropdown && (
+                <div className="absolute right-0 top-full mt-2 w-44 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="px-3 pb-1.5 mb-1 border-b border-slate-800 text-[10px] font-bold tracking-wider uppercase text-slate-400">
+                    Til / Язык / Language
+                  </div>
+                  {languages.map(l => (
+                    <button
+                      key={l.code}
+                      onClick={() => {
+                        setLang(l.code);
+                        setShowMainLangDropdown(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition-colors ${
+                        lang === l.code 
+                          ? 'bg-blue-600 text-white font-bold' 
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span className="text-base">{l.flag}</span>
+                        <span>{l.name}</span>
+                      </span>
+                      {lang === l.code && <span className="text-xs font-black">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
         </div>
       </div>
 
-      {/* 3. CATEGORY QUICK LINKS BAR (sodda.uz style) */}
+      {/* 3. CATEGORY QUICK LINKS BAR */}
       <div className="bg-slate-50 border-t border-slate-200/60 px-4 sm:px-6 lg:px-8 py-2 overflow-x-auto">
         <div className="max-w-7xl mx-auto flex items-center gap-6 text-xs font-semibold text-slate-600 whitespace-nowrap">
           <button onClick={onOpenCatalog} className="text-blue-600 hover:underline flex items-center gap-1 font-bold">
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Barcha turkumlar</span>
+            <span>{t('allTurkumlar')}</span>
           </button>
           <span className="text-slate-300">|</span>
-          <a href="#avtomatlar" className="hover:text-blue-600 transition-colors">Avtomatlar & UZO</a>
-          <a href="#kabellar" className="hover:text-blue-600 transition-colors">Kabellar & Simlar</a>
-          <a href="#shchitlar" className="hover:text-blue-600 transition-colors">Shchitlar & Qutilar</a>
-          <a href="#kontaktorlar" className="hover:text-blue-600 transition-colors">Kontaktorlar & Rele</a>
-          <a href="#led-yoritish" className="hover:text-blue-600 transition-colors">LED Sanoat Yoritish</a>
-          <a href="#stabilizatorlar" className="hover:text-blue-600 transition-colors">Stabilizatorlar</a>
-          <a href="#luxvolt" className="text-purple-600 font-bold hover:underline flex items-center gap-1">
+          <button onClick={() => onSelectCategory && onSelectCategory('avtomatlar')} className="hover:text-blue-600 transition-colors">{t('cat_avtomatlar')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('shchitlar')} className="hover:text-blue-600 transition-colors">{t('cat_shchitlar')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('rele-himoya')} className="hover:text-blue-600 transition-colors">{t('cat_rele_himoya')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('shinalar')} className="hover:text-blue-600 transition-colors">{t('cat_shinalar')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('klemma-ulash')} className="hover:text-blue-600 transition-colors">{t('cat_klemma_ulash')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('ventilyatsiya')} className="hover:text-blue-600 transition-colors">{t('cat_ventilyatsiya')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('olchov-datchik')} className="hover:text-blue-600 transition-colors">{t('cat_olchov_datchik')}</button>
+          <button onClick={() => onSelectCategory && onSelectCategory('montaj-xavfsizlik')} className="hover:text-blue-600 transition-colors">{t('cat_montaj_xavfsizlik')}</button>
+          <button onClick={() => onSelectBrand && onSelectBrand('LUX VOLT')} className="text-purple-600 font-bold hover:underline flex items-center gap-1">
             <Zap className="w-3 h-3 text-purple-600" />
-            <span>LUX VOLT Mahsulotlari</span>
-          </a>
+            <span>{t('luxvoltProducts')}</span>
+          </button>
         </div>
       </div>
     </header>
   );
 }
-
