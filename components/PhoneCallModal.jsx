@@ -169,7 +169,7 @@ export default function PhoneCallModal({ isOpen, onClose }) {
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <h4 className="font-bold text-slate-900 text-sm">
                           {contact.title}
                         </h4>
@@ -185,12 +185,12 @@ export default function PhoneCallModal({ isOpen, onClose }) {
                 </div>
 
                 {/* Big Number & Actions Row */}
-                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono font-black text-base sm:text-lg text-slate-900 tracking-tight select-all">
                     {contact.number}
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                     {/* Copy Button */}
                     <button
                       onClick={() => handleCopy(contact.number, idx)}
@@ -231,7 +231,7 @@ export default function PhoneCallModal({ isOpen, onClose }) {
         </div>
 
         {/* Online Channels (Telegram) */}
-        <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+        <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <a
             href="https://t.me/optomelektro"
             target="_blank"

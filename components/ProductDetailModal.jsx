@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, ShoppingCart, Zap, Sparkles, Send, Phone } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -16,6 +16,10 @@ export default function ProductDetailModal({
   const { t, getLocalized } = useLanguage();
   const { formatPrice, formatSecondaryPrice } = useCurrency();
   const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    setQuantity(1);
+  }, [product?.id, isOpen]);
 
   if (!isOpen || !product) return null;
 

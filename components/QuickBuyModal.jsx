@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, Send, CheckCircle2, Phone, User, Zap, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -19,6 +19,11 @@ export default function QuickBuyModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    setQuantity(1);
+    setError(null);
+  }, [product?.id, isOpen]);
 
   if (!isOpen || !product) return null;
 
@@ -92,10 +97,11 @@ export default function QuickBuyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div onClick={handleClose} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" />
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="min-h-full flex items-center justify-center p-3 sm:p-4">
+        <div onClick={handleClose} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" />
 
-      <div className="relative bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl z-10">
+        <div className="relative bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl z-10 my-4">
         
         {isSuccess ? (
           <div className="text-center py-6 space-y-4">
@@ -242,6 +248,7 @@ export default function QuickBuyModal({
           </div>
         )}
 
+      </div>
       </div>
     </div>
   );

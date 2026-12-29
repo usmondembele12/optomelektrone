@@ -64,7 +64,7 @@ export default function Header({
             {/* City Selector */}
             <div className="relative">
               <button 
-                onClick={() => { setShowCityDropdown(!showCityDropdown); setShowLangDropdown(false); }}
+                onClick={() => { setShowCityDropdown(!showCityDropdown); setShowTopLangDropdown(false); setShowMainLangDropdown(false); }}
                 className="flex items-center gap-1.5 hover:text-white transition-colors font-medium text-slate-200"
               >
                 <MapPin className="w-3.5 h-3.5 text-blue-400" />
@@ -108,7 +108,7 @@ export default function Header({
               title={`${t('callDirect')} +998 95 009-09-09`}
             >
               <Phone className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
-              <span className="hidden xs:inline">+998 95 009-09-09</span>
+              <span className="hidden sm:inline">+998 95 009-09-09</span>
             </a>
 
             {/* Wholesale line */}
@@ -228,8 +228,8 @@ export default function Header({
       </div>
 
       {/* 2. MAIN HEADER BAR */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-        <div className="flex items-center justify-between gap-4 md:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4 md:gap-8">
           
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-3 flex-shrink-0 group">
@@ -265,7 +265,7 @@ export default function Header({
           </button>
 
           {/* SEARCH BAR (Instant Live Search) */}
-          <div className="relative flex-1 max-w-2xl">
+          <div className="relative order-3 sm:order-2 w-full sm:w-auto sm:flex-1 max-w-2xl">
             <div className="relative">
               <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -322,7 +322,7 @@ export default function Header({
           </div>
 
           {/* RIGHT ACTION BUTTONS */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 order-2 sm:order-3">
             {/* Catalog button for mobile */}
             <button
               onClick={onOpenCatalog}
@@ -380,7 +380,7 @@ export default function Header({
               }`}
               title={currency === 'UZS' ? "AQSH Dollariga o'tish ($)" : "O'zbek so'miga o'tish (SO'M)"}
             >
-              <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-black text-white shadow-xs ${
+              <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-black text-white shadow-sm ${
                 currency === 'USD' ? 'bg-emerald-600' : 'bg-blue-600'
               }`}>
                 {currency === 'USD' ? '$' : 'S'}

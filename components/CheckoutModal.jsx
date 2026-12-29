@@ -210,13 +210,14 @@ export default function CheckoutModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div 
-        onClick={handleClose}
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
-      />
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="min-h-full flex items-center justify-center p-3 sm:p-4">
+        <div 
+          onClick={handleClose}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+        />
 
-      <div className="relative bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl z-10 my-8">
+        <div className="relative bg-white rounded-3xl max-w-xl w-full p-5 sm:p-8 shadow-2xl z-10 my-4 sm:my-8">
         
         {/* SUCCESS VIEW */}
         {successOrder ? (
@@ -520,12 +521,12 @@ export default function CheckoutModal({
                   </div>
 
                   {/* Card Number + Copy */}
-                  <div className="bg-slate-800/70 rounded-xl p-3 border border-slate-700/70 flex items-center justify-between gap-2">
+                  <div className="bg-slate-800/70 rounded-xl p-3 border border-slate-700/70 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
                     <div className="min-w-0">
                       <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                         Karta raqami
                       </p>
-                      <p className="font-mono text-base sm:text-lg font-black tracking-wider text-white truncate">
+                      <p className="font-mono text-sm sm:text-lg font-black tracking-wider text-white break-all sm:break-normal">
                         {CARD_PAYMENT_CONFIG.cardNumber}
                       </p>
                       <p className="text-[11px] font-semibold text-slate-300 mt-0.5">
@@ -659,7 +660,7 @@ export default function CheckoutModal({
               </div>
 
               {/* Total Summary */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span className="text-xs text-slate-500">{t('totalLabel')}</span>
                   <p className="text-xl font-black text-slate-900 leading-tight">
@@ -673,7 +674,7 @@ export default function CheckoutModal({
                 <button
                   type="submit"
                   disabled={isSubmitDisabled}
-                  className="px-6 sm:px-7 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 active:scale-95"
+                  className="w-full sm:w-auto justify-center px-6 sm:px-7 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 active:scale-95"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -693,6 +694,7 @@ export default function CheckoutModal({
           </div>
         )}
 
+      </div>
       </div>
     </div>
   );

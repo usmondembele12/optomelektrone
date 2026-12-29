@@ -70,7 +70,7 @@ export default function ProductCard({
           src={validImage}
           alt={localizedName}
           onError={(e) => { e.currentTarget.src = '/images/products/avtomat-1p.png'; }}
-          className="max-h-full max-w-full object-contain group-hover:scale-108 transition-transform duration-300"
+          className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
         />
 
         {/* Quick view overlay button */}
@@ -144,11 +144,11 @@ export default function ProductCard({
           </div>
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
             {/* Quick 1-click buy */}
             <button
               onClick={() => onQuickBuy && onQuickBuy(product)}
-              className="w-full py-2 px-2 rounded-xl border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-bold transition-all text-center whitespace-nowrap active:scale-95"
+              className="w-full py-2 px-2 rounded-xl border border-blue-600 text-blue-600 hover:bg-blue-50 text-[11px] sm:text-xs font-bold transition-all text-center leading-tight active:scale-95"
             >
               {t('quickBuyBtn')}
             </button>
@@ -156,7 +156,7 @@ export default function ProductCard({
             {/* Add to cart */}
             <button
               onClick={() => onAddToCart && onAddToCart(product)}
-              className={`w-full py-2 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap ${
+              className={`w-full py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 sm:gap-1.5 shadow-sm active:scale-95 leading-tight ${
                 cartQuantity > 0 
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
                   : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20'

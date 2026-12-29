@@ -35,7 +35,7 @@ export default function FavoritesDrawer({
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+        <div className="w-full max-w-md bg-white shadow-2xl flex flex-col">
           
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-white">
@@ -181,7 +181,7 @@ export default function FavoritesDrawer({
                 className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2"
               >
                 <ShoppingCart className="w-4 h-4" />
-                <span>{t('addToCartBtn')} (ALL)</span>
+                <span>{t('addToCartBtn')} ({favorites.length})</span>
               </button>
 
               <button

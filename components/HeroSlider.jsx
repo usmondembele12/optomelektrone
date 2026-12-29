@@ -53,7 +53,7 @@ export default function HeroSlider({ onSelectBrand, onScrollToProducts, onOpenCa
   return (
     <div className="space-y-6">
       {/* 1. HERO SLIDER BANNER */}
-      <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/80 shadow-lg min-h-[360px] sm:min-h-[420px] flex items-center">
+      <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/80 shadow-lg min-h-[410px] sm:min-h-[420px] flex items-center">
         {slides.map((slide, idx) => (
           <div
             key={slide.id}
@@ -71,7 +71,7 @@ export default function HeroSlider({ onSelectBrand, onScrollToProducts, onOpenCa
             </div>
 
             {/* Slide Content */}
-            <div className="relative z-10 max-w-2xl px-6 sm:px-12 py-8 text-white space-y-4">
+            <div className="relative z-10 max-w-2xl px-12 sm:px-14 py-8 text-white space-y-3 sm:space-y-4">
               <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${slide.badgeColor}`}>
                 <Zap className="w-3.5 h-3.5" />
                 {slide.badge}
@@ -112,18 +112,18 @@ export default function HeroSlider({ onSelectBrand, onScrollToProducts, onOpenCa
         {/* Carousel controls */}
         <button
           onClick={() => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length)}
-          className="absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition-all border border-white/10"
+          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition-all border border-white/10"
           aria-label="Oldingi slayd"
         >
-          <ChevronLeft className="w-5 h-5" />
+          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
         <button
           onClick={() => setCurrentSlide((prev) => (prev + 1) % slides.length)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition-all border border-white/10"
+          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-sm transition-all border border-white/10"
           aria-label="Keyingi slayd"
         >
-          <ChevronRight className="w-5 h-5" />
+          <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
         {/* Slide indicators */}
@@ -140,7 +140,7 @@ export default function HeroSlider({ onSelectBrand, onScrollToProducts, onOpenCa
       </div>
 
       {/* 2. VALUE PROPOSITIONS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1 */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4 hover:border-blue-400 hover:shadow-md transition-all group">
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">

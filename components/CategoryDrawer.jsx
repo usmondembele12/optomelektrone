@@ -34,7 +34,7 @@ export default function CategoryDrawer({
       <div onClick={onClose} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" />
 
       <div className="fixed inset-y-0 left-0 max-w-full flex pr-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+        <div className="w-full max-w-md bg-white shadow-2xl flex flex-col">
           
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
             <div className="flex items-center gap-3">
@@ -82,7 +82,9 @@ export default function CategoryDrawer({
           <div className="p-4 bg-slate-50 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-500">
               {t('wholesaleSupport')} <br />
-              <strong className="text-blue-600 font-bold">+998 90 123-45-67</strong>
+              <a href="tel:+998950090909" className="text-blue-600 hover:underline font-bold">
+                +998 95 009-09-09
+              </a>
             </p>
           </div>
 

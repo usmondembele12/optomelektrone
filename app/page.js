@@ -42,6 +42,8 @@ export default function HomePage() {
   // Cart & Favorites
   const [cart, setCart] = useState([]);
   const [favorites, setFavorites] = useState([]);
+  const storageHydrated = useRef(false);
+  const toastTimerRef = useRef(null);
 
   // Modals & Drawers
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -149,8 +151,9 @@ export default function HomePage() {
         loadData();
       }
     };
+    const handleSyncEvent = () => loadData();
     window.addEventListener('storage', handleStorage);
-    window.addEventListener('optom_sync', () => loadData());
+    window.addEventListener('optom_sync', handleSyncEvent);
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -165,23 +168,27 @@ export default function HomePage() {
       const savedFavs = localStorage.getItem('optom_favs');
       if (savedFavs) setFavorites(JSON.parse(savedFavs));
     } catch (_) {}
+    storageHydrated.current = true;
 
     return () => {
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('message', handleMessage);
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('optom_sync', handleSyncEvent);
       if (syncChannel) syncChannel.close();
       clearInterval(interval);
     };
   }, []);
 
   useEffect(() => {
+    if (!storageHydrated.current) return;
     try {
       localStorage.setItem('optom_cart', JSON.stringify(cart));
     } catch (_) {}
   }, [cart]);
 
   useEffect(() => {
+    if (!storageHydrated.current) return;
     try {
       localStorage.setItem('optom_favs', JSON.stringify(favorites));
     } catch (_) {}
@@ -189,7 +196,8 @@ export default function HomePage() {
 
   const showToast = (message) => {
     setToast(message);
-    setTimeout(() => setToast(null), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   };
 
   const handleAddToCart = (product, qty = 1) => {
@@ -304,9 +312,9 @@ export default function HomePage() {
 
     // Sort
     if (sortBy === 'price_asc') {
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
     } else if (sortBy === 'price_desc') {
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
     } else if (sortBy === 'popular') {
       result.sort((a, b) => (b.reviewsCount || 0) - (a.reviewsCount || 0));
     }
@@ -406,13 +414,13 @@ export default function HomePage() {
                 <span>{t('favorites')} ({favorites.length})</span>
               </button>
 
-              <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-                <span>{t('sortLabel')}</span>
+              <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm min-w-0 max-w-full">
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                <span className="flex-shrink-0">{t('sortLabel')}</span>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-transparent focus:outline-none text-blue-600 font-bold cursor-pointer"
+                  className="bg-transparent focus:outline-none text-blue-600 font-bold cursor-pointer min-w-0 max-w-full truncate"
                 >
                   <option value="popular">{t('sortPopular')}</option>
                   <option value="price_asc">{t('sortPriceAsc')}</option>
@@ -460,7 +468,7 @@ export default function HomePage() {
 
           {/* Products Grid */}
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                 <div key={n} className="bg-white rounded-2xl h-80 animate-pulse border border-slate-200" />
               ))}
@@ -508,7 +516,7 @@ export default function HomePage() {
         </section>
 
         {/* 4. WHOLESALE DIRECT PROCUREMENT BANNER */}
-        <section className="bg-gradient-to-r from-blue-900 via-slate-900 to-slate-950 rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
+        <section className="bg-gradient-to-r from-blue-900 via-slate-900 to-slate-950 rounded-3xl p-5 sm:p-12 text-white shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
               <Sparkles className="w-3.5 h-3.5 text-blue-400" />
@@ -526,10 +534,10 @@ export default function HomePage() {
             <div className="pt-2 flex flex-wrap items-center gap-4">
               <button
                 onClick={() => setIsCallModalOpen(true)}
-                className="px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center gap-2 active:scale-95 cursor-pointer"
+                className="px-4 sm:px-6 py-3 sm:py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/30 flex items-center gap-2 active:scale-95 cursor-pointer"
               >
-                <PhoneCall className="w-4 h-4 animate-pulse" />
-                <span>+998 97 447-47-47 ({t('wholesalePriceLabel')})</span>
+                <PhoneCall className="w-4 h-4 animate-pulse flex-shrink-0" />
+                <span>+998 97 447-47-47 ({t('wholesalePriceLabel').replace(/:$/, '')})</span>
               </button>
 
               <a
@@ -648,7 +656,7 @@ export default function HomePage() {
 
       {/* Floating Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border border-slate-700 animate-bounce">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:max-w-sm z-50 bg-slate-900 text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border border-slate-700 animate-bounce">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
           <span>{toast}</span>
         </div>
