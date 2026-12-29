@@ -156,7 +156,7 @@ export default function Header({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-emerald-400 font-black">$ 1</span>
               <span className="text-slate-500">=</span>
-              <span className="font-mono font-bold text-white">{Number(usdRate).toLocaleString('uz-UZ')} {t('som')}</span>
+              <span className="font-mono font-bold text-white">{Math.round(Number(usdRate) || 12850).toLocaleString('en-US')} {t('som')}</span>
             </div>
 
             {/* CURRENCY SWITCHER (UZS / USD) */}

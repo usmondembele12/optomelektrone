@@ -8,6 +8,55 @@ export const CURRENCIES = [
 ];
 
 export const DEFAULT_USD_RATE = 12850;
+const USD_RATE_CACHE_KEY = 'optom_usd_rate_cache';
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const CBU_API_URL = 'https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/';
+const FALLBACK_API_URL = 'https://open.er-api.com/v6/latest/USD';
+
+async function fetchWithTimeout(url, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { cache: 'no-store', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseCbuRate(data) {
+  const item = Array.isArray(data) ? data[0] : data;
+  const rate = Number.parseFloat(item?.Rate);
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
+}
+
+function parseFallbackRate(data) {
+  const rate = Number.parseFloat(data?.rates?.UZS);
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
+}
+
+function readCachedRate() {
+  try {
+    const raw = localStorage.getItem(USD_RATE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const rate = Number(parsed?.rate);
+    const timestamp = Number(parsed?.timestamp);
+    if (!Number.isFinite(rate) || rate <= 0) return null;
+    const isFresh = Number.isFinite(timestamp) && (Date.now() - timestamp) < CACHE_TTL_MS;
+    return { rate, timestamp, isFresh };
+  } catch (_) {
+    return null;
+  }
+}
+
+function saveCachedRate(rate) {
+  try {
+    localStorage.setItem(
+      USD_RATE_CACHE_KEY,
+      JSON.stringify({ rate, timestamp: Date.now() })
+    );
+  } catch (_) {}
+}
 
 const CurrencyContext = createContext(null);
 
@@ -18,6 +67,8 @@ export function CurrencyProvider({ children }) {
   const [usdRateSource, setUsdRateSource] = useState('cbu');
 
   useEffect(() => {
+    let cancelled = false;
+
     // 1. Read persisted currency from localStorage
     try {
       const saved = localStorage.getItem('optom_currency');
@@ -26,53 +77,68 @@ export function CurrencyProvider({ children }) {
       }
     } catch (_) {}
 
-    // 2. Fetch live daily dollar rate from /api/settings (which syncs with CBU.uz)
-    const fetchLiveRate = async () => {
+    // 2. Read cached USD rate and fetch live rate if cache is missing or older than 6 hours
+    const cached = readCachedRate();
+    if (cached) {
+      setUsdRateState(cached.rate);
+    }
+
+    const fetchLiveUsdRate = async () => {
+      if (cached?.isFresh) return;
+
+      let liveRate = null;
+      let rateDate = null;
+      let rateSource = 'cbu';
+
+      // Primary: Central Bank of Uzbekistan (CBU) API
       try {
-        const res = await fetch('/api/settings', { cache: 'no-store' });
+        const res = await fetchWithTimeout(CBU_API_URL, 5000);
         if (res.ok) {
           const data = await res.json();
-          if (data && data.usdRate && Number(data.usdRate) > 0) {
-            setUsdRateState(Number(data.usdRate));
-            setUsdRateDate(data.usdRateDate || null);
-            setUsdRateSource(data.usdRateSource || 'cbu');
-            if (data.usdRateSource !== 'fallback') {
-              return;
-            }
-          }
+          liveRate = parseCbuRate(data);
+          const item = Array.isArray(data) ? data[0] : data;
+          rateDate = item?.Date || null;
+          rateSource = 'cbu';
         }
       } catch (_) {}
 
-      // Secondary fallback: try CBU directly in browser if backend returned fallback
-      try {
-        const cbuRes = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/');
-        if (cbuRes.ok) {
-          const cbuData = await cbuRes.json();
-          const entry = Array.isArray(cbuData) ? cbuData[0] : null;
-          const rate = Number(entry && entry.Rate);
-          if (Number.isFinite(rate) && rate > 1000) {
-            setUsdRateState(Math.round(rate));
-            setUsdRateDate(entry.Date || null);
-            setUsdRateSource('cbu');
+      // Fallback: open.er-api.com (in case CBU fails or is blocked by CORS)
+      if (!liveRate) {
+        try {
+          const res = await fetchWithTimeout(FALLBACK_API_URL, 5000);
+          if (res.ok) {
+            const data = await res.json();
+            liveRate = parseFallbackRate(data);
+            rateDate = data?.time_last_update_utc || null;
+            rateSource = 'open.er-api';
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
+
+      if (liveRate && !cancelled) {
+        setUsdRateState(liveRate);
+        setUsdRateDate(rateDate);
+        setUsdRateSource(rateSource);
+        saveCachedRate(liveRate);
+      }
     };
 
-    fetchLiveRate();
-    const intervalId = setInterval(fetchLiveRate, 30 * 60 * 1000);
-    window.addEventListener('focus', fetchLiveRate);
+    fetchLiveUsdRate();
 
     // 3. Listen to cross-tab storage changes
     const handleStorage = (e) => {
       if (e.key === 'optom_currency' && (e.newValue === 'USD' || e.newValue === 'UZS')) {
         setCurrencyState(e.newValue);
+      } else if (e.key === USD_RATE_CACHE_KEY && e.newValue) {
+        const updated = readCachedRate();
+        if (updated) {
+          setUsdRateState(updated.rate);
+        }
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => {
-      clearInterval(intervalId);
-      window.removeEventListener('focus', fetchLiveRate);
+      cancelled = true;
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
