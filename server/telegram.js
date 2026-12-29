@@ -4,8 +4,8 @@
  * so that messages NEVER fail to deliver.
  */
 
-const FALLBACK_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '9284355717:AAF8eLuWBibzGe6Oq4en1PbgiZ5ogHguYao';
-const FALLBACK_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '8038275900';
+const FALLBACK_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const FALLBACK_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 
 function escapeHtml(str) {
   if (str === undefined || str === null) return '';
@@ -353,6 +353,10 @@ function buildPhotoCaption(order, settings = {}, useHtml = true) {
     itemsBlock = itemsBlock.slice(0, 400) + '\n...';
   }
 
+  const deliveryLabel = order.deliveryMethod === 'olib_ketish'
+    ? "🏢 Do'kondan olib ketish"
+    : "🚚 Yetkazib berish";
+
   if (useHtml) {
     const caption = `
 💳 <b>KARTA ORQALI TO'LOV CHEKI #${escapeHtml(order.id)}</b>
@@ -360,6 +364,7 @@ function buildPhotoCaption(order, settings = {}, useHtml = true) {
 👤 <b>Mijoz:</b> ${escapeHtml(order.customerName || 'Mijoz')}
 📞 <b>Telefon:</b> <code>${escapeHtml(order.phone || 'Kiritilmagan')}</code>
 📍 <b>Manzil:</b> ${escapeHtml(order.city || 'Toshkent')}, ${escapeHtml(order.address || "Ko'rsatilmagan")}
+🚚 <b>Yetkazish:</b> ${deliveryLabel}
 
 📦 <b>Mahsulotlar:</b>
 ${itemsBlock || "Mahsulotlar yo'q"}
@@ -376,6 +381,7 @@ KARTA ORQALI TO'LOV CHEKI #${order.id}
 Mijoz: ${order.customerName || 'Mijoz'}
 Telefon: ${order.phone || 'Kiritilmagan'}
 Manzil: ${order.city || 'Toshkent'}, ${order.address || "Ko'rsatilmagan"}
+Yetkazish: ${order.deliveryMethod === 'olib_ketish' ? "Do'kondan olib ketish" : "Yetkazib berish"}
 
 Mahsulotlar:
 ${itemsBlock || "Mahsulotlar yo'q"}
