@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   X, 
   CheckCircle2, 
@@ -13,10 +13,16 @@ import {
   Phone, 
   MapPin, 
   User, 
-  AlertCircle
+  AlertCircle,
+  Copy,
+  Check,
+  Upload,
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { CARD_PAYMENT_CONFIG } from '../lib/paymentConfig';
 
 export default function CheckoutModal({
   isOpen,
@@ -39,6 +45,17 @@ export default function CheckoutModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successOrder, setSuccessOrder] = useState(null);
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState(null);
+  const [copiedField, setCopiedField] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreview) {
+        URL.revokeObjectURL(receiptPreview);
+      }
+    };
+  }, [receiptPreview]);
 
   if (!isOpen) return null;
 
@@ -60,6 +77,12 @@ export default function CheckoutModal({
     }
     if (formData.phone.trim().length < 13) {
       setError(t('phonePlaceholder'));
+      return;
+    }
+
+    const isCardPayment = formData.paymentMethod === 'karta';
+    if (isCardPayment && !receiptFile) {
+      setError("Iltimos, avval to'lov chekini (skrinshot/rasm) yuklang!");
       return;
     }
 
@@ -92,32 +115,99 @@ export default function CheckoutModal({
     };
 
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderPayload)
-      });
+      let res;
+      if (isCardPayment && receiptFile) {
+        const multipart = new FormData();
+        multipart.append('order', JSON.stringify(orderPayload));
+        multipart.append('receipt', receiptFile);
+        res = await fetch('/api/orders', {
+          method: 'POST',
+          body: multipart
+        });
+      } else {
+        res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderPayload)
+        });
+      }
 
       const data = await res.json();
       if (res.ok && data.success) {
         setSuccessOrder(data.order);
+        if (receiptPreview) {
+          URL.revokeObjectURL(receiptPreview);
+        }
+        setReceiptFile(null);
+        setReceiptPreview(null);
         if (onOrderSuccess) onOrderSuccess(data.order);
       } else {
-        setError(data.error || "Xatolik yuz berdi");
+        setError(
+          data.error ||
+          "Buyurtmani yuborishda xatolik yuz berdi. Iltimos, +998 97 447-47-47 raqamiga yoki Telegram kanalimizga murojaat qiling."
+        );
       }
     } catch (err) {
       console.error(err);
-      setError("Server bilan aloqa xatosi");
+      setError(
+        "Server bilan aloqa xatosi. Iltimos, +998 97 447-47-47 raqamiga qo'ng'iroq qiling yoki Telegram kanalimizga (@optomelektro) yozing."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleCopy = async (text, field) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => {
+        setCopiedField(prev => (prev === field ? null : prev));
+      }, 2000);
+    } catch (_) {}
+  };
+
+  const handleReceiptChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError("Faqat rasm faylini (.jpg, .jpeg, .png, .webp) yuklashingiz mumkin.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Chek rasmi hajmi 10 MB dan oshmasligi kerak.");
+      return;
+    }
+    setError(null);
+    if (receiptPreview) {
+      URL.revokeObjectURL(receiptPreview);
+    }
+    setReceiptFile(file);
+    setReceiptPreview(URL.createObjectURL(file));
+  };
+
+  const handleRemoveReceipt = () => {
+    if (receiptPreview) {
+      URL.revokeObjectURL(receiptPreview);
+    }
+    setReceiptFile(null);
+    setReceiptPreview(null);
+  };
+
   const handleClose = () => {
     setSuccessOrder(null);
     setError(null);
+    handleRemoveReceipt();
     onClose();
   };
+
+  const isCardPayment = formData.paymentMethod === 'karta';
+  const copyAmountValue = currency === 'USD'
+    ? (totalAmount / (Number(usdRate) || 12850)).toFixed(2)
+    : String(Math.round(totalAmount));
+  const isSubmitDisabled = loading || (
+    isCardPayment && (!receiptFile || !formData.customerName.trim() || formData.phone.trim().length < 7)
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -140,8 +230,15 @@ export default function CheckoutModal({
                 {t('trackStepAccepted')}
               </span>
               <h3 className="text-2xl font-black text-slate-900 mt-2">
-                {t('orderSuccessHeader')}
+                {successOrder.paymentMethod === 'karta'
+                  ? "Buyurtmangiz va to'lov cheki qabul qilindi!"
+                  : t('orderSuccessHeader')}
               </h3>
+              {successOrder.paymentMethod === 'karta' && (
+                <p className="text-sm text-slate-600 mt-1">
+                  Tez orada menejerimiz bog&apos;lanadi.
+                </p>
+              )}
               <p className="text-sm text-slate-500 mt-1">
                 {t('orderNumberPrefix')} <strong className="text-blue-600 font-mono text-base">#{successOrder.id}</strong>
               </p>
@@ -220,9 +317,19 @@ export default function CheckoutModal({
             </div>
 
             {error && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{error}</span>
+              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+                <div className="pl-6 flex flex-wrap items-center gap-3 text-[11px]">
+                  <a href="tel:+998974474747" className="underline font-bold text-rose-800 hover:text-rose-900">
+                    +998 97 447-47-47
+                  </a>
+                  <a href="https://t.me/optomelektro" target="_blank" rel="noreferrer" className="underline font-bold text-sky-700 hover:text-sky-900">
+                    Telegram kanal (@optomelektro)
+                  </a>
+                </div>
               </div>
             )}
 
@@ -390,6 +497,153 @@ export default function CheckoutModal({
                 </div>
               </div>
 
+              {/* Card Payment Details & Receipt Upload (shown when "Kartadan to'lov" is selected) */}
+              {isCardPayment && (
+                <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white p-4 sm:p-5 border border-slate-700/80 shadow-lg space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-400/30 flex items-center justify-center">
+                        <CreditCard className="w-4 h-4 text-blue-400" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-blue-300">
+                          {CARD_PAYMENT_CONFIG.cardType}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Karta orqali to&apos;lov ma&apos;lumotlari
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      0% komissiya
+                    </span>
+                  </div>
+
+                  {/* Card Number + Copy */}
+                  <div className="bg-slate-800/70 rounded-xl p-3 border border-slate-700/70 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                        Karta raqami
+                      </p>
+                      <p className="font-mono text-base sm:text-lg font-black tracking-wider text-white truncate">
+                        {CARD_PAYMENT_CONFIG.cardNumber}
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-300 mt-0.5">
+                        {CARD_PAYMENT_CONFIG.cardHolder}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(CARD_PAYMENT_CONFIG.cardNumber.replace(/\s+/g, ''), 'card')}
+                      className={`flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                        copiedField === 'card'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-blue-600 hover:bg-blue-500 text-white'
+                      }`}
+                    >
+                      {copiedField === 'card' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Nusxalandi! ✓</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Nusxa olish</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Exact Total Amount + Copy */}
+                  <div className="bg-slate-800/70 rounded-xl p-3 border border-slate-700/70 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                        To&apos;lov summasi
+                      </p>
+                      <p className="text-base sm:text-lg font-black text-emerald-400">
+                        {formatPrice(totalAmount)}
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-400">
+                        {formatSecondaryPrice(totalAmount)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(copyAmountValue, 'amount')}
+                      className={`flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                        copiedField === 'amount'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-700 hover:bg-slate-600 text-white border border-slate-600'
+                      }`}
+                    >
+                      {copiedField === 'amount' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Nusxalandi! ✓</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Nusxa olish</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Receipt Upload Dropzone */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      To&apos;lov chekini yuklash (skrinshot/rasm) *
+                    </label>
+
+                    {!receiptPreview ? (
+                      <label className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-600 hover:border-blue-400 bg-slate-800/40 hover:bg-slate-800/70 cursor-pointer transition-all text-center">
+                        <Upload className="w-6 h-6 text-blue-400" />
+                        <span className="text-xs font-bold text-slate-200">
+                          To&apos;lov chekini yuklash (skrinshot/rasm)
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          JPG, JPEG, PNG yoki WEBP (max 10 MB)
+                        </span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp,image/*"
+                          onChange={handleReceiptChange}
+                          className="hidden"
+                        />
+                      </label>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-800/80 border border-emerald-500/40">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={receiptPreview}
+                            alt="To'lov cheki"
+                            className="w-12 h-12 rounded-lg object-cover border border-slate-600 flex-shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-emerald-300 truncate">
+                              Chek biriktirildi ✓
+                            </p>
+                            <p className="text-[11px] text-slate-300 truncate">
+                              {receiptFile?.name}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRemoveReceipt}
+                          className="p-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0"
+                          title="Chekni o'chirish"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Notes */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -418,11 +672,21 @@ export default function CheckoutModal({
 
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="px-7 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 active:scale-95"
+                  disabled={isSubmitDisabled}
+                  className="px-6 sm:px-7 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 active:scale-95"
                 >
-                  <Send className="w-4 h-4" />
-                  <span>{loading ? t('orderSubmitting') : t('confirmAndSend')}</span>
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>
+                    {loading
+                      ? t('orderSubmitting')
+                      : isCardPayment
+                        ? "To'lov qildim va buyurtmani yuborish"
+                        : t('confirmAndSend')}
+                  </span>
                 </button>
               </div>
             </form>

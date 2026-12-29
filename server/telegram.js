@@ -22,7 +22,7 @@ function truncateString(str, maxLength = 3900) {
 }
 
 function buildHtmlMessage(order, settings = {}) {
-  const usdRate = Number(settings?.usdRate) || 12850;
+  const usdRate = Number(order.usdRate) || Number(settings?.usdRate) || 12850;
   const totalUsd = ((order.totalAmount || 0) / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const items = order.items || [];
   const itemsList = items.map((item, idx) => {
@@ -84,7 +84,7 @@ ${itemsList || "Mahsulotlar mavjud emas"}
 }
 
 function buildPlainTextMessage(order, settings = {}) {
-  const usdRate = Number(settings?.usdRate) || 12850;
+  const usdRate = Number(order.usdRate) || Number(settings?.usdRate) || 12850;
   const totalUsd = ((order.totalAmount || 0) / usdRate).toFixed(2);
   const items = order.items || [];
   const itemsList = items.map((item, idx) => {
@@ -328,8 +328,177 @@ OPTOM elektro tizimi
   }
 }
 
+/**
+ * Builds a concise caption (<= 1024 chars) for Telegram sendPhoto
+ */
+function buildPhotoCaption(order, settings = {}, useHtml = true) {
+  const usdRate = Number(order.usdRate) || Number(settings?.usdRate) || 12850;
+  const totalUzs = Math.round(Number(order.totalAmount) || 0).toLocaleString('uz-UZ');
+  const totalUsd = ((Number(order.totalAmount) || 0) / usdRate).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  const rateFormatted = Math.round(usdRate).toLocaleString('en-US');
+
+  const items = order.items || [];
+  const itemsLines = items.map((item, idx) => {
+    const lineTotal = Math.round(Number(item.total || (item.price * item.quantity) || 0)).toLocaleString('uz-UZ');
+    const unit = item.unit || 'dona';
+    const name = useHtml ? escapeHtml(item.name || 'Mahsulot') : (item.name || 'Mahsulot');
+    return `${idx + 1}. ${name} (${item.quantity} ${useHtml ? escapeHtml(unit) : unit}) — ${lineTotal} so'm`;
+  });
+
+  let itemsBlock = itemsLines.join('\n');
+  if (itemsBlock.length > 420) {
+    itemsBlock = itemsBlock.slice(0, 400) + '\n...';
+  }
+
+  if (useHtml) {
+    const caption = `
+💳 <b>KARTA ORQALI TO'LOV CHEKI #${escapeHtml(order.id)}</b>
+━━━━━━━━━━━━━━━━━━
+👤 <b>Mijoz:</b> ${escapeHtml(order.customerName || 'Mijoz')}
+📞 <b>Telefon:</b> <code>${escapeHtml(order.phone || 'Kiritilmagan')}</code>
+📍 <b>Manzil:</b> ${escapeHtml(order.city || 'Toshkent')}, ${escapeHtml(order.address || "Ko'rsatilmagan")}
+
+📦 <b>Mahsulotlar:</b>
+${itemsBlock || "Mahsulotlar yo'q"}
+
+💰 <b>Jami summa:</b> <b>${totalUzs} so'm</b> ($${totalUsd})
+💱 <b>Kurs:</b> $1 = ${rateFormatted} so'm
+    `.trim();
+    return caption.length > 1020 ? caption.slice(0, 1015) + '...' : caption;
+  }
+
+  const plainCaption = `
+KARTA ORQALI TO'LOV CHEKI #${order.id}
+------------------
+Mijoz: ${order.customerName || 'Mijoz'}
+Telefon: ${order.phone || 'Kiritilmagan'}
+Manzil: ${order.city || 'Toshkent'}, ${order.address || "Ko'rsatilmagan"}
+
+Mahsulotlar:
+${itemsBlock || "Mahsulotlar yo'q"}
+
+Jami summa: ${totalUzs} so'm ($${totalUsd})
+Kurs: $1 = ${rateFormatted} so'm
+  `.trim();
+  return plainCaption.length > 1020 ? plainCaption.slice(0, 1015) + '...' : plainCaption;
+}
+
+/**
+ * Raw sendPhoto sender to Telegram Bot API with timeout
+ */
+async function sendRawTelegramPhoto(token, chatId, photoBuffer, fileName, mimeType, caption, parseMode = null) {
+  const url = `https://api.telegram.org/bot${token}/sendPhoto`;
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  const blob = new Blob([photoBuffer], { type: mimeType || 'image/jpeg' });
+  form.append('photo', blob, fileName || 'receipt.jpg');
+  form.append('caption', caption);
+  if (parseMode) {
+    form.append('parse_mode', parseMode);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      body: form,
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    return await response.json();
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
+
+/**
+ * Sends order details + payment receipt photo to Telegram via sendPhoto
+ */
+async function sendTelegramOrderPhoto(order, photoFile, settings = {}) {
+  const token = (settings && settings.telegramBotToken && settings.telegramBotToken.trim()) ||
+                process.env.TELEGRAM_BOT_TOKEN ||
+                FALLBACK_BOT_TOKEN;
+
+  const rawChatId = (settings && settings.telegramChatId && String(settings.telegramChatId).trim()) ||
+                    process.env.TELEGRAM_CHAT_ID ||
+                    FALLBACK_CHAT_ID;
+
+  if (!token || !rawChatId) {
+    return {
+      success: false,
+      skipped: true,
+      reason: 'Bot Token yoki Chat ID sozlanmagan'
+    };
+  }
+
+  const chatIds = String(rawChatId)
+    .split(/[,;\s]+/)
+    .map(id => id.trim())
+    .filter(Boolean);
+
+  if (chatIds.length === 0) {
+    return { success: false, skipped: true, reason: 'Yaroqli Chat ID topilmadi' };
+  }
+
+  const arrayBuffer = await photoFile.arrayBuffer();
+  const photoBuffer = Buffer.from(arrayBuffer);
+  const fileName = photoFile.name || 'receipt.jpg';
+  const mimeType = photoFile.type || 'image/jpeg';
+
+  const htmlCaption = buildPhotoCaption(order, settings, true);
+  const plainCaption = buildPhotoCaption(order, settings, false);
+  const deliveryReport = [];
+
+  for (const chatId of chatIds) {
+    let delivered = false;
+    let lastError = null;
+
+    try {
+      const data = await sendRawTelegramPhoto(token, chatId, photoBuffer, fileName, mimeType, htmlCaption, 'HTML');
+      if (data && data.ok) {
+        delivered = true;
+        deliveryReport.push({ chatId, ok: true, format: 'HTML_PHOTO', messageId: data.result?.message_id });
+      } else {
+        lastError = data?.description || 'Telegram sendPhoto xatosi';
+      }
+    } catch (err) {
+      lastError = err.message;
+    }
+
+    if (!delivered) {
+      try {
+        const plainData = await sendRawTelegramPhoto(token, chatId, photoBuffer, fileName, mimeType, plainCaption, null);
+        if (plainData && plainData.ok) {
+          delivered = true;
+          deliveryReport.push({ chatId, ok: true, format: 'PLAIN_PHOTO', messageId: plainData.result?.message_id });
+        } else {
+          lastError = plainData?.description || lastError || 'Plain photo xatosi';
+        }
+      } catch (err) {
+        lastError = err.message;
+      }
+    }
+
+    if (!delivered) {
+      deliveryReport.push({ chatId, ok: false, error: lastError });
+    }
+  }
+
+  return {
+    success: deliveryReport.some(r => r.ok),
+    report: deliveryReport
+  };
+}
+
 module.exports = {
   sendTelegramOrderNotification,
+  sendTelegramOrderPhoto,
   sendTestMessage,
   escapeHtml,
   FALLBACK_BOT_TOKEN,

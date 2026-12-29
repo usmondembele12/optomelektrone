@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 const db = require('../../../server/db');
-const { sendTelegramOrderNotification } = require('../../../server/telegram');
+const { sendTelegramOrderNotification, sendTelegramOrderPhoto } = require('../../../server/telegram');
 const { 
   verifyAdminRequest, 
   checkRateLimit, 
@@ -40,7 +40,34 @@ export async function POST(request) {
       }, { status: 429 });
     }
 
-    const rawBody = await request.json();
+    const contentType = request.headers.get('content-type') || '';
+    let rawBody = null;
+    let receiptFile = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      const orderField = formData.get('order');
+      if (typeof orderField === 'string') {
+        try {
+          rawBody = JSON.parse(orderField);
+        } catch (_) {
+          return NextResponse.json({ error: "Buyurtma ma'lumotlari noto'g'ri formatda" }, { status: 400 });
+        }
+      }
+      const fileField = formData.get('receipt');
+      if (fileField && typeof fileField === 'object' && typeof fileField.arrayBuffer === 'function' && fileField.size > 0) {
+        if (!fileField.type || !fileField.type.startsWith('image/')) {
+          return NextResponse.json({ error: "To'lov cheki faqat rasm formatida bo'lishi kerak (.jpg, .png, .webp)" }, { status: 400 });
+        }
+        if (fileField.size > 10 * 1024 * 1024) {
+          return NextResponse.json({ error: "Rasm hajmi 10 MB dan oshmasligi kerak" }, { status: 400 });
+        }
+        receiptFile = fileField;
+      }
+    } else {
+      rawBody = await request.json();
+    }
+
     if (!rawBody) {
       return NextResponse.json({ error: "Ma'lumotlar to'liq emas" }, { status: 400 });
     }
@@ -71,12 +98,25 @@ export async function POST(request) {
     const newOrder = db.createOrder(sanitizedPayload);
     const settings = db.getSettings();
 
-    // Send Telegram Notification
+    // Send Telegram Notification (photo receipt if card payment with receipt, else text message)
     let telegramResult = null;
     try {
-      telegramResult = await sendTelegramOrderNotification(newOrder, settings);
+      if (receiptFile) {
+        telegramResult = await sendTelegramOrderPhoto(newOrder, receiptFile, settings);
+      } else {
+        telegramResult = await sendTelegramOrderNotification(newOrder, settings);
+      }
     } catch (tgErr) {
       console.error('[API Route] Telegram error:', tgErr);
+      telegramResult = { success: false, error: tgErr.message };
+    }
+
+    if (receiptFile && (!telegramResult || !telegramResult.success)) {
+      return NextResponse.json({
+        error: "To'lov chekini Telegramga yuborishda xatolik yuz berdi. Iltimos, +998 97 447-47-47 raqamiga yoki Telegram kanalimizga murojaat qiling.",
+        order: newOrder,
+        telegram: telegramResult
+      }, { status: 502 });
     }
 
     return NextResponse.json({
