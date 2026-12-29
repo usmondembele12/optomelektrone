@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { 
   Search, 
@@ -43,6 +43,32 @@ export default function Header({
   const [showTopLangDropdown, setShowTopLangDropdown] = useState(false);
   const [showMainLangDropdown, setShowMainLangDropdown] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const headerRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setShowCityDropdown(false);
+        setShowTopLangDropdown(false);
+        setShowMainLangDropdown(false);
+        setShowSearchResults(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowCityDropdown(false);
+        setShowTopLangDropdown(false);
+        setShowMainLangDropdown(false);
+        setShowSearchResults(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const cities = ["Toshkent", "Samarqand", "Buxoro", "Andijon", "Farg'ona", "Namangan", "Qarshi", "Navoiy"];
 
@@ -56,7 +82,7 @@ export default function Header({
     : [];
 
   return (
-    <header className="sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100">
+    <header ref={headerRef} className="sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100">
       {/* 1. TOP CONTACT, LOCATION & LANGUAGE BAR */}
       <div className="bg-slate-900 text-slate-300 text-xs py-2 border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">

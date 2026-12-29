@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { X, ShoppingCart, Zap, Sparkles, Send, Phone } from 'lucide-react';
+import { X, ShoppingCart, Zap, Sparkles, Send, Phone, Heart } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 
@@ -11,6 +11,8 @@ export default function ProductDetailModal({
   onClose,
   onAddToCart,
   onQuickBuy,
+  isFavorite = false,
+  onToggleFavorite,
   cartQuantity = 0
 }) {
   const { t, getLocalized } = useLanguage();
@@ -53,12 +55,28 @@ export default function ProductDetailModal({
       <div onClick={onClose} className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" />
 
       <div className="relative bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl z-10 my-8 max-h-[90vh] overflow-y-auto">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="absolute top-5 right-5 flex items-center gap-1.5">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(product.id)}
+              className={`p-2 rounded-xl transition-colors ${
+                isFavorite
+                  ? 'text-rose-500 bg-rose-50 hover:bg-rose-100'
+                  : 'text-slate-400 hover:text-rose-500 hover:bg-slate-100'
+              }`}
+              title={t('favorites')}
+            >
+              <Heart className={`w-5 h-5 ${isFavorite ? 'fill-rose-500' : ''}`} />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Product Image */}

@@ -23,7 +23,8 @@ export async function GET(request) {
     // If admin is authenticated, return full administrative settings
     if (auth.authorized) {
       const adminView = { ...mergedSettings };
-      // Keep sensitive password hashes internal
+      // Keep sensitive password fields internal
+      delete adminView.adminPassword;
       delete adminView.adminPasswordHash;
       delete adminView.adminPasswordSalt;
       return NextResponse.json(adminView, {
@@ -54,12 +55,13 @@ export async function POST(request) {
     const body = await request.json();
     const updatePayload = { ...body };
 
-    // If admin password is being updated, hash it securely
+    // If admin password is being updated, hash it securely and remove plaintext
     if (updatePayload.adminPassword) {
       const { hash, salt } = hashPassword(updatePayload.adminPassword);
       updatePayload.adminPasswordHash = hash;
       updatePayload.adminPasswordSalt = salt;
     }
+    delete updatePayload.adminPassword;
 
     if (updatePayload.adminUsername) {
       updatePayload.adminUsername = sanitizeText(updatePayload.adminUsername, 50);
@@ -67,6 +69,7 @@ export async function POST(request) {
 
     const updated = db.updateSettings(updatePayload);
     const safeResult = { ...updated };
+    delete safeResult.adminPassword;
     delete safeResult.adminPasswordHash;
     delete safeResult.adminPasswordSalt;
 

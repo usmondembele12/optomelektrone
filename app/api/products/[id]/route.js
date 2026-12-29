@@ -28,7 +28,18 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const body = await request.json();
-    const updated = db.updateProduct(id, body);
+    const sanitized = { ...body };
+    if (typeof sanitized.name === 'string') {
+      sanitized.name = sanitizeText(sanitized.name, 200);
+    }
+    if (typeof sanitized.brand === 'string') {
+      sanitized.brand = sanitizeText(sanitized.brand, 50);
+    }
+    if (typeof sanitized.category === 'string') {
+      sanitized.category = sanitizeText(sanitized.category, 50);
+    }
+
+    const updated = db.updateProduct(id, sanitized);
     if (!updated) return NextResponse.json({ error: 'Mahsulot topilmadi' }, { status: 404 });
     return NextResponse.json(updated);
   } catch (err) {

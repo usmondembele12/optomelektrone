@@ -69,13 +69,15 @@ export default function CheckoutModal({
   const deliveryFee = formData.deliveryMethod === 'olib_ketish' || subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 40000;
   const totalAmount = subtotal + deliveryFee;
 
+  const isPhoneValid = (phone) => String(phone || '').replace(/\D/g, '').length >= 9;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.customerName.trim()) {
       setError(t('fullNamePlaceholder'));
       return;
     }
-    if (formData.phone.trim().length < 13) {
+    if (!isPhoneValid(formData.phone)) {
       setError(t('phonePlaceholder'));
       return;
     }
@@ -206,7 +208,7 @@ export default function CheckoutModal({
     ? (totalAmount / (Number(usdRate) || 12850)).toFixed(2)
     : String(Math.round(totalAmount));
   const isSubmitDisabled = loading || (
-    isCardPayment && (!receiptFile || !formData.customerName.trim() || formData.phone.trim().length < 7)
+    isCardPayment && (!receiptFile || !formData.customerName.trim() || !isPhoneValid(formData.phone))
   );
 
   return (

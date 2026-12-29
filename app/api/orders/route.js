@@ -95,28 +95,49 @@ export async function POST(request) {
       notes: cleanCustomer.notes
     };
 
-    const newOrder = db.createOrder(sanitizedPayload);
     const settings = db.getSettings();
-
-    // Send Telegram Notification (photo receipt if card payment with receipt, else text message)
+    let newOrder = null;
     let telegramResult = null;
-    try {
-      if (receiptFile) {
-        telegramResult = await sendTelegramOrderPhoto(newOrder, receiptFile, settings);
-      } else {
-        telegramResult = await sendTelegramOrderNotification(newOrder, settings);
-      }
-    } catch (tgErr) {
-      console.error('[API Route] Telegram error:', tgErr);
-      telegramResult = { success: false, error: tgErr.message };
-    }
 
-    if (receiptFile && (!telegramResult || !telegramResult.success)) {
-      return NextResponse.json({
-        error: "To'lov chekini Telegramga yuborishda xatolik yuz berdi. Iltimos, +998 97 447-47-47 raqamiga yoki Telegram kanalimizga murojaat qiling.",
-        order: newOrder,
-        telegram: telegramResult
-      }, { status: 502 });
+    if (receiptFile) {
+      // Send receipt photo to Telegram BEFORE persisting order so failed uploads don't leave duplicate orders
+      const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+      const previewOrder = {
+        id: orderId,
+        customerName: sanitizedPayload.customerName || cleanCustomer.name || 'Mijoz',
+        phone: cleanCustomer.phone,
+        city: cleanCustomer.city,
+        address: cleanCustomer.address,
+        deliveryMethod: sanitizedPayload.deliveryMethod || 'yetkazib_berish',
+        paymentMethod: sanitizedPayload.paymentMethod || 'karta',
+        notes: cleanCustomer.notes,
+        items: sanitizedPayload.items || [],
+        totalAmount: Number(sanitizedPayload.totalAmount) || 0,
+        usdRate: sanitizedPayload.usdRate
+      };
+
+      try {
+        telegramResult = await sendTelegramOrderPhoto(previewOrder, receiptFile, settings);
+      } catch (tgErr) {
+        console.error('[API Route] Telegram error:', tgErr);
+        telegramResult = { success: false, error: tgErr.message };
+      }
+
+      if (!telegramResult || !telegramResult.success) {
+        return NextResponse.json({
+          error: "To'lov chekini Telegramga yuborishda xatolik yuz berdi. Iltimos, +998 97 447-47-47 raqamiga yoki Telegram kanalimizga murojaat qiling.",
+          telegram: telegramResult
+        }, { status: 502 });
+      }
+
+      newOrder = db.createOrder({ ...sanitizedPayload, id: orderId });
+    } else {
+      newOrder = db.createOrder(sanitizedPayload);
+      try {
+        telegramResult = await sendTelegramOrderNotification(newOrder, settings);
+      } catch (tgErr) {
+        console.error('[API Route] Telegram error:', tgErr);
+      }
     }
 
     return NextResponse.json({

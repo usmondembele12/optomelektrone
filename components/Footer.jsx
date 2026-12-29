@@ -38,7 +38,13 @@ export default function Footer({ onSelectCategory, onOpenCallModal }) {
                 <Send className="w-4 h-4" />
               </a>
               <button 
-                onClick={onOpenCallModal}
+                onClick={() => {
+                  if (onOpenCallModal) {
+                    onOpenCallModal();
+                  } else if (typeof window !== 'undefined') {
+                    window.location.href = 'tel:+998950090909';
+                  }
+                }}
                 className="w-9 h-9 rounded-xl bg-slate-900 hover:bg-emerald-600 hover:text-white flex items-center justify-center text-emerald-400 border border-slate-800 transition-colors"
                 title={t('callDirect')}
               >

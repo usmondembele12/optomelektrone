@@ -10,7 +10,7 @@ export const CURRENCIES = [
 export const DEFAULT_USD_RATE = 12850;
 const USD_RATE_CACHE_KEY = 'optom_usd_rate_cache';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const CBU_API_URL = 'https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/';
+const EXCHANGE_RATE_API_URL = '/api/exchange-rate';
 const FALLBACK_API_URL = 'https://open.er-api.com/v6/latest/USD';
 
 async function fetchWithTimeout(url, timeoutMs = 5000) {
@@ -90,15 +90,17 @@ export function CurrencyProvider({ children }) {
       let rateDate = null;
       let rateSource = 'cbu';
 
-      // Primary: Central Bank of Uzbekistan (CBU) API
+      // Primary: Server-side proxy to CBU API (avoids browser CORS console errors)
       try {
-        const res = await fetchWithTimeout(CBU_API_URL, 5000);
+        const res = await fetchWithTimeout(EXCHANGE_RATE_API_URL, 6000);
         if (res.ok) {
           const data = await res.json();
-          liveRate = parseCbuRate(data);
-          const item = Array.isArray(data) ? data[0] : data;
-          rateDate = item?.Date || null;
-          rateSource = 'cbu';
+          const parsedRate = Number.parseFloat(data?.rate);
+          if (Number.isFinite(parsedRate) && parsedRate > 0) {
+            liveRate = parsedRate;
+            rateDate = data?.date || null;
+            rateSource = data?.source || 'cbu';
+          }
         }
       } catch (_) {}
 

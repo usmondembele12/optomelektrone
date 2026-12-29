@@ -2312,7 +2312,7 @@ function getOrderById(id) {
 
 function createOrder(orderData) {
   const db = readDb();
-  const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+  const orderId = orderData.id || ('ORD-' + Math.floor(100000 + Math.random() * 900000));
   const newOrder = {
     id: orderId,
     customerName: orderData.customerName || 'Mijoz',

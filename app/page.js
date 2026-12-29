@@ -315,6 +315,8 @@ export default function HomePage() {
       result.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
     } else if (sortBy === 'price_desc') {
       result.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+    } else if (sortBy === 'rating') {
+      result.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
     } else if (sortBy === 'popular') {
       result.sort((a, b) => (b.reviewsCount || 0) - (a.reviewsCount || 0));
     }
@@ -423,6 +425,7 @@ export default function HomePage() {
                   className="bg-transparent focus:outline-none text-blue-600 font-bold cursor-pointer min-w-0 max-w-full truncate"
                 >
                   <option value="popular">{t('sortPopular')}</option>
+                  <option value="rating">{t('sortRating')}</option>
                   <option value="price_asc">{t('sortPriceAsc')}</option>
                   <option value="price_desc">{t('sortPriceDesc')}</option>
                 </select>
@@ -621,6 +624,8 @@ export default function HomePage() {
           setDetailProduct(null);
           setQuickBuyProduct(p);
         }}
+        isFavorite={detailProduct ? favorites.includes(detailProduct.id) : false}
+        onToggleFavorite={handleToggleFavorite}
         cartQuantity={
           detailProduct ? (cart.find((c) => c.id === detailProduct.id)?.quantity || 0) : 0
         }
