@@ -100,8 +100,8 @@ export async function POST(request) {
     let telegramResult = null;
 
     if (receiptFile) {
-      // Send receipt photo to Telegram BEFORE persisting order so failed uploads don't leave duplicate orders
-      const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+      // Reserve sequential ID and send receipt photo to Telegram BEFORE persisting order
+      const orderId = db.reserveNextOrderId();
       const previewOrder = {
         id: orderId,
         customerName: sanitizedPayload.customerName || cleanCustomer.name || 'Mijoz',

@@ -2310,9 +2310,31 @@ function getOrderById(id) {
   return null;
 }
 
+function getNextOrderSeq(db) {
+  const maxExisting = (db.orders || []).reduce((max, o) => {
+    const num = parseInt(String(o.id || '').replace(/\D/g, ''), 10);
+    return Number.isFinite(num) && num < 100000 && num > max ? num : max;
+  }, 0);
+  const storedSeq = Number(db.lastOrderSeq) || 0;
+  return Math.max(storedSeq, maxExisting) + 1;
+}
+
+function reserveNextOrderId() {
+  const db = readDb();
+  const nextSeq = getNextOrderSeq(db);
+  db.lastOrderSeq = nextSeq;
+  writeDb(db);
+  return String(nextSeq);
+}
+
 function createOrder(orderData) {
   const db = readDb();
-  const orderId = orderData.id || ('ORD-' + Math.floor(100000 + Math.random() * 900000));
+  let orderId = orderData.id ? String(orderData.id) : null;
+  if (!orderId) {
+    const nextSeq = getNextOrderSeq(db);
+    db.lastOrderSeq = nextSeq;
+    orderId = String(nextSeq);
+  }
   const newOrder = {
     id: orderId,
     customerName: orderData.customerName || 'Mijoz',
@@ -2437,6 +2459,7 @@ module.exports = {
   getCategories,
   getOrders,
   getOrderById,
+  reserveNextOrderId,
   createOrder,
   updateOrderStatus,
   deleteOrder,
